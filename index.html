@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cesta za milníky – Pixelová pracovní prezentace</title>
+  <!-- Tailwind CSS pro responzivní rozvržení -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pixelové fonty s plnou podporou české diakritiky -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+  <!-- Tone.js pro jemné retro zvukové efekty (volitelné, bez externích souborů) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #13111c;
+      --panel-bg: rgba(24, 20, 37, 0.94);
+      --panel-border: #d9a05b;
+      --panel-inner: #5c3c24;
+      --gold-glow: #ffd166;
+      --teal-magic: #4cc9f0;
+      --text-cream: #f8f0df;
+      --text-muted: #cbbba0;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      font-family: 'VT323', monospace;
+      color: var(--text-cream);
+    }
+
+    .font-pixel-title {
+      font-family: 'Silkscreen', monospace;
+    }
+
+    .font-pixel-body {
+      font-family: 'VT323', monospace;
+    }
+
+    /* Pixel-art rámeček ve stylu klasických RPG */
+    .rpg-box {
+      background: var(--panel-bg);
+      border: 4px solid var(--panel-border);
+      box-shadow:
+        0 0 0 4px #1a120b,
+        inset 0 0 0 3px var(--panel-inner),
+        0 14px 35px rgba(0, 0, 0, 0.75);
+      border-radius: 6px;
+      image-rendering: pixelated;
+    }
+
+    .rpg-btn {
+      font-family: 'Silkscreen', monospace;
+      background: linear-gradient(180deg, #4b3525 0%, #2e1f14 100%);
+      border: 3px solid #d9a05b;
+      box-shadow: 0 3px 0 #140d08, inset 0 1px 0 rgba(255, 230, 180, 0.25);
+      color: #f8f0df;
+      transition: transform 0.08s ease, filter 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .rpg-btn:hover {
+      filter: brightness(1.18);
+      border-color: #ffe082;
+    }
+
+    .rpg-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #140d08;
+    }
+
+    .rpg-btn-primary {
+      background: linear-gradient(180deg, #d9822b 0%, #9e5214 100%);
+      border-color: #ffd166;
+      color: #fff8eb;
+    }
+
+    .rpg-btn-active {
+      background: linear-gradient(180deg, #2b7a78 0%, #17494d 100%);
+      border-color: #72efdd;
+    }
+
+    /* Herní kontejner zachovávající poměr stran obrázku s plynulým přizpůsobením */
+    #game-viewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #1e1b2e 0%, #0d0b14 100%);
+      overflow: hidden;
+    }
+
+    #world-stage {
+      position: relative;
+      box-shadow: 0 0 60px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+      background-color: #161324;
+    }
+
+    #bg-image {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: none;
+      image-rendering: auto;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+      z-index: 2;
+      background: transparent;
+    }
+
+    /* Vlastní scrollbar pro texty v modálu */
+    .rpg-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+    .rpg-scroll::-webkit-scrollbar-track {
+      background: #1a1423;
+      border-radius: 4px;
+    }
+    .rpg-scroll::-webkit-scrollbar-thumb {
+      background: #9e6b3b;
+      border-radius: 4px;
+    }
+
+    textarea, input {
+      user-select: text;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .animate-float {
+      animation: floatSlow 2.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-viewport">
+    <!-- Herní plátno s pozadím lesní mýtiny -->
+    <div id="world-stage">
+      <img
+        id="bg-image
+        src="pozadi-prezentace.jpeg"
+        alt="Vlastní nahrané pozadí prezentace"
+      />
+
+      <input type="file" id="bg-file-input" accept="image/*" class="hidden" />
+
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Plovoucí nápověda u milníku -->
+      <div id="interact-prompt" class="hidden absolute z-20 pointer-events-none transform -translate-x-1/2 -translate-y-full transition-opacity duration-150">
+        <div class="rpg-box px-3 py-1.5 text-center animate-float whitespace-nowrap">
+          <div id="prompt-title" class="font-pixel-title text-xs sm:text-sm text-[#ffd166]">1. Moje cesta</div>
+          <div class="text-sm sm:text-base text-[#cbbba0]">[Mezerník / Klik] Otevřít</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HORNÍ HUD LIŠTA -->
+    <header id="top-hud" class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <!-- Název a postup -->
+      <div class="rpg-box px-3 py-2 flex items-center gap-3 pointer-events-auto">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-3 h-3 bg-[#ffd166] shadow-[0_0_8px_#ffd166]"></span>
+          <h1 class="font-pixel-title text-xs sm:text-sm md:text-base text-[#ffd166] tracking-wide">
+            MŮJ PŘÍBĚH &amp; VIZE 2027
+          </h1>
+        </div>
+        <div class="h-5 w-[2px] bg-[#5c3c24]"></div>
+        <div class="text-base sm:text-lg text-[#f8f0df] flex items-center gap-1.5">
+          <span>Milníky:</span>
+          <span id="progress-count" class="font-pixel-title text-xs sm:text-sm text-[#72efdd]">0 / 6</span>
+        </div>
+      </div>
+
+      <!-- Ovládací tlačítka prezentace -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-upload-bg" class="rpg-btn px-2.5 py-1.5 text-xs sm:text-sm rounded" title="Nahrát vlastní obrázek pozadí (pozadi-prezentace.jpeg)">
+          🖼️ Pozadí
+        </button>
+        <button id="btn-sound" class="rpg-btn px-2.5 py-1.5 text-xs sm:text-sm rounded" title="Zapnout/vypnout zvukové efekty">
+          🔊 Zvuk
+        </button>
+        <button id="btn-edit-mode" class="rpg-btn rpg-btn-primary px-3 py-1.5 text-xs sm:text-sm rounded flex items-center gap-1.5">
+          ✏️ Upravit texty
+        </button>
+        <button id="btn-clean-view" class="rpg-btn px-2.5 py-1.5 text-xs sm:text-sm rounded" title="Skrýt lišty pro čisté sdílení obrazovky (klávesa H)">
+          👁️ Čistý režim
+        </button>
+      </div>
+    </header>
+
+    <!-- Tlačítko pro návrat lišt v čistém režimu -->
+    <button id="btn-restore-hud" class="hidden fixed top-3 right-3 z-40 rpg-btn px-3 py-1.5 text-xs rounded opacity-70 hover:opacity-100">
+      👁️ Zobrazit lišty (H)
+    </button>
+
+    <!-- SPODNÍ RYCHLÁ NAVIGACE MILNÍKY -->
+    <nav id="bottom-hud" class="fixed bottom-3 left-3 right-3 z-30 flex flex-col items-center gap-2 pointer-events-none">
+      <div class="rpg-box px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pointer-events-auto max-w-full">
+        <span class="hidden lg:inline text-base text-[#cbbba0] mr-1">Rychlý skok:</span>
+        <div id="milestone-pills" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+        <div class="h-5 w-[2px] bg-[#5c3c24] hidden sm:block mx-1"></div>
+        <button id="btn-next-milestone" class="rpg-btn rpg-btn-primary px-3 py-1 text-xs rounded">
+          Další milník ➔
+        </button>
+      </div>
+      <div class="text-sm sm:text-base text-[#cbbba0] bg-black/60 px-3 py-0.5 rounded-full backdrop-blur-xs">
+        Pohyb: <span class="text-[#ffd166]">Šipky / WASD</span> nebo <span class="text-[#ffd166]">kliknutí kamkoliv</span> • Interakce: <span class="text-[#ffd166]">Mezerník / Enter</span>
+      </div>
+    </nav>
+
+    <!-- MODÁLNÍ OKNO MILNÍKU (PREZENTAČNÍ KARTA) -->
+    <div id="milestone-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6">
+      <div class="rpg-box w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden relative">
+        <!-- Hlavička karty -->
+        <div class="p-4 sm:p-5 border-b-2 border-[#5c3c24] flex items-start justify-between gap-3 bg-[#1d172b]">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span id="modal-badge" class="font-pixel-title text-xs px-2 py-0.5 bg-[#d9822b] text-white rounded">MILNÍK 1 / 6</span>
+              <span id="modal-location-tag" class="text-sm text-[#72efdd]">📍 Začátek stezky</span>
+            </div>
+            <h2 id="modal-title" class="font-pixel-title text-lg sm:text-2xl text-[#ffd166] leading-snug">
+              Moje cesta
+            </h2>
+          </div>
+          <button id="btn-close-modal" class="rpg-btn px-3 py-1 text-sm rounded shrink-0" title="Zavřít (Esc)">
+            ✕
+          </button>
+        </div>
+
+        <!-- Otázka a odpověď -->
+        <div class="p-4 sm:p-6 overflow-y-auto rpg-scroll space-y-4 flex-1">
+          <div class="bg-[#261f38] border-l-4 border-[#4cc9f0] p-3.5 rounded-r">
+            <div class="font-pixel-title text-xs text-[#4cc9f0] uppercase mb-1">Otázka k zamyšlení</div>
+            <p id="modal-question" class="text-xl sm:text-2xl text-white leading-snug">
+              Kde jsem začínal/a a kde jsem dnes?
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-pixel-title text-xs text-[#d9a05b] uppercase">Moje odpověď</span>
+              <button id="btn-quick-edit-this" class="text-sm text-[#72efdd] hover:underline cursor-pointer">
+                ✏️ Upravit tuto odpověď
+              </button>
+            </div>
+            <div id="modal-answer-display" class="text-xl sm:text-2xl text-[#f8f0df] leading-relaxed whitespace-pre-line bg-[#161221]/80 p-4 rounded border border-[#3d2d22]">
+            </div>
+          </div>
+        </div>
+
+        <!-- Patička modálu s navigací mezi milníky -->
+        <div class="p-3 sm:p-4 border-t-2 border-[#5c3c24] bg-[#1d172b] flex flex-wrap items-center justify-between gap-2">
+          <button id="btn-prev-in-modal" class="rpg-btn px-3 py-2 text-xs sm:text-sm rounded">
+            ⬅ Předchozí
+          </button>
+          <button id="btn-continue-walk" class="rpg-btn px-4 py-2 text-xs sm:text-sm rounded">
+            Pokračovat v cestě
+          </button>
+          <button id="btn-next-in-modal" class="rpg-btn rpg-btn-primary px-3 py-2 text-xs sm:text-sm rounded">
+            Další milník ➔
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EDITOR ODPOVĚDÍ (PRO PŘÍPRAVU PREZENTACE) -->
+    <div id="editor-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+      <div class="rpg-box w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="p-4 border-b-2 border-[#5c3c24] bg-[#1d172b] flex items-center justify-between">
+          <div>
+            <h2 class="font-pixel-title text-base sm:text-xl text-[#ffd166]">✏️ Příprava prezentace – Moje odpovědi</h2>
+            <p class="text-base text-[#cbbba0]">Změny se automaticky ukládají ve vašem prohlížeči.</p>
+          </div>
+          <button id="btn-close-editor" class="rpg-btn px-3 py-1 text-sm rounded">✕</button>
+        </div>
+
+        <div id="editor-fields" class="p-4 sm:p-5 overflow-y-auto rpg-scroll space-y-5 flex-1">
+          <!-- Dynamicky generovaná pole pro 6 milníků -->
+        </div>
+
+        <div class="p-4 border-t-2 border-[#5c3c24] bg-[#1d172b] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-reset-defaults" class="rpg-btn px-3 py-2 text-xs rounded text-[#ff9b9b]">
+              ↺ Obnovit ukázkové texty
+            </button>
+            <button id="btn-export-json" class="rpg-btn px-3 py-2 text-xs rounded">
+              📋 Kopírovat zálohu (JSON)
+            </button>
+          </div>
+          <button id="btn-save-editor" class="rpg-btn rpg-btn-primary px-5 py-2 text-xs sm:text-sm rounded">
+            💾 Uložit a zavřít
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VLASTNÍ TOAST NOTIFIKACE (MÍSTO ALERTU) -->
+    <div id="toast-box" class="hidden fixed bottom-20 left-1/2 transform -translate-x-1/2 z-50 rpg-box px-4 py-2 text-lg text-[#72efdd] pointer-events-none">
+      Uloženo!
+    </div>
+  </div>
+
+  <script>
+    /**
+     * KONFIGURACE MILNÍKŮ A VÝCHOZÍCH ODPOVĚDÍ
+     * Souřadnice x, y jsou v procentech (0.0 - 1.0) vůči pozadi-prezentace.jpeg,
+     * aby přesně seděly na kamennou cestu, runové kameny, most a domeček na stromě.
+     */
+    const DEFAULT_MILESTONES = [
+      {
+        id: 1,
+        title: "Moje cesta",
+        location: "První runový kámen u lucerny",
+        question: "Kde jsem začínal/a a kde jsem dnes?",
+        answer: "Začínala jsem nepolíbená energetikou. Nyní se snažím být spolehlivým členem týmu, který může zastat práci na všech linkách. ",
+        x: 0.255,
+        y: 0.785,
+        standX: 0.31,
+        standY: 0.80,
+        color: "#ffd166"
+      },
+      {
+        id: 2,
+        title: "Moje úspěchy",
+        location: "Rozcestí tří luceren",
+        question: "Na co jsem za uplynulé období hrdý/á?",
+        answer: "Jsem na sebe pyšná za to, že dokážu zachovat klid, i když jsou zákazníci nevrlí. To ale neznamená, že mi nebouchnou saze, pokud vidím neloajální chování v rámci týmu.",
+        x: 0.375,
+        y: 0.625,
+        standX: 0.355,
+        standY: 0.68,
+        color: "#ff9f1c"
+      },
+      {
+        id: 3,
+        title: "Moje výzvy",
+        location: "Dřevěný most nad mlhou",
+        question: "Co pro mě bylo náročné a co jsem se díky tomu naučil/a?",
+        answer: "Bylo pro mě náročné si uvědomit, že z řepy ananas neuděláš. Některé věci prostě nejdou a je potřeba se s tím smířit. Naučila jsem se být trpělivější a neházet flintu do žita. Také se nenachat tolik ovlivnit neloajálním chováním jiných lidí.",
+        x: 0.515,
+        y: 0.655,
+        standX: 0.515,
+        standY: 0.655,
+        color: "#4cc9f0"
+      },
+      {
+        id: 4,
+        title: "Moje přidaná hodnota",
+        location: "Runový kámen za mostem",
+        question: "Co společnosti a svému týmu přináším?",
+        answer: "Nemyslím si, že bych byla pro tým přínosem. Snažím se být spolehlivá a pomáhat ostatním, když je potřeba. ",
+        x: 0.775,
+        y: 0.635,
+        standX: 0.68,
+        standY: 0.57,
+        color: "#72efdd"
+      },
+      {
+        id: 5,
+        title: "Společnost mýma očima",
+        location: "Schody k lesní terase",
+        question: "Čeho si cením, co mi vyhovuje a kde naopak vidím prostor pro zlepšení?",
+        answer: "Cením si toho, že nám nikdo nehází klacky pod nohy, můžeme se obrátit na vedení a není na nás vyvíjen tlak. Mrzí mě, že někteří toho zneužívají a jednají ve vlastním osobním zájmu a ne v zájmu firmy.",
+        x: 0.585,
+        y: 0.455,
+        standX: 0.635,
+        standY: 0.505,
+        color: "#b5179e"
+      },
+      {
+        id: 6,
+        title: "Moje budoucnost",
+        location: "Vstup do domečku na stromě (Vize 2027)",
+        question: "Kam bych se chtěl/a posunout v roce 2027? Jaké mám ambice a co k jejich naplnění potřebuji?",
+        answer: "Chtěla bych se více zdokonalit v argumentaci, rozšířit své znalosti v energetice a zlepšovat se. Pomáhají mi školení, ale nesnáším ten hnus jeden fialovej.",
+        x: 0.675,
+        y: 0.375,
+        standX: 0.665,
+        standY: 0.435,
+        color: "#ffd166"
+      }
+    ];
+
+    /**
+     * NAVIGAČNÍ BODY STEZKY (WAYPOINTS)
+     * Umožňují postavičce přirozeně sledovat kamennou cestu a přejít přes most,
+     * i když prezentující klikne rovnou z prvního milníku na poslední.
+     */
+    const PATH_WAYPOINTS = [
+      { x: 0.25, y: 0.90 }, // 0: Start dole na cestě
+      { x: 0.31, y: 0.80 }, // 1: U 1. runového kamene
+      { x: 0.35, y: 0.69 }, // 2: Před mostem u luceren
+      { x: 0.43, y: 0.68 }, // 3: Nájezd na most
+      { x: 0.59, y: 0.61 }, // 4: Konec mostu
+      { x: 0.67, y: 0.54 }, // 5: Rozcestí za mostem
+      { x: 0.64, y: 0.49 }, // 6: Pod schody
+      { x: 0.665, y: 0.435 } // 7: U dveří domečku
+    ];
+
+    const STORAGE_KEY = "pixel_rpg_presentation_v1";
+
+    /**
+     * Načtení a uložení dat do localStorage
+     */
+    function loadMilestones() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_MILESTONES));
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length === DEFAULT_MILESTONES.length) {
+          return DEFAULT_MILESTONES.map((def, idx) => ({
+            ...def,
+            title: parsed[idx].title || def.title,
+            question: parsed[idx].question || def.question,
+            answer: parsed[idx].answer !== undefined ? parsed[idx].answer : def.answer
+          }));
+        }
+      } catch (e) {
+        console.warn("Chyba při načítání dat:", e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_MILESTONES));
+    }
+
+    function saveMilestones() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(milestones));
+      } catch (e) {
+        console.warn("Nelze uložit do localStorage:", e);
+      }
+    }
+
+    // Stav aplikace
+    let milestones = loadMilestones();
+    let visitedSet = new Set();
+    let activeModalIndex = null;
+    let soundEnabled = false;
+    let synth = null;
+
+    // Stav herního světa a postavy
+    const stage = document.getElementById("world-stage");
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const bgDomImg = document.getElementById("bg-image");
+
+    // Vlastní nahraný obrázek (pokud si uživatel nahraje vlastní soubor)
+    const bgCanvasImg = new Image();
+    let useCustomBg = false;
+
+    // Offscreen plátno pro předrenderované pixel-art lesní pozadí na míru
+    const sceneCanvas = document.createElement("canvas");
+    const sctx = sceneCanvas.getContext("2d");
+    let sceneBuilt = false;
+
+    function applyBackgroundSource(srcUrl) {
+      useCustomBg = false;
+      bgDomImg.style.display = "block";
+      bgDomImg.src = srcUrl;
+      bgCanvasImg.src = srcUrl;
+    }
+
+    bgCanvasImg.onload = function () {
+      useCustomBg = true;
+      bgDomImg.style.display = "block";
+    };
+
+    bgCanvasImg.onerror = function () {
+      useCustomBg = false;
+      bgDomImg.style.display = "none";
+    };
+
+    /**
+     * VYGENEROVÁNÍ VLASTNÍHO DETAILNÍHO PIXEL-ART LESNÍHO POZADÍ NA MÍRU
+     * Scéna je navržena přesně podle souřadnic 6 milníků:
+     * noční obloha se souhvězdími a padajícími hvězdami, mlhavé hory v údolí,
+     * kamenná cesta, runové kameny, lucerny, dřevěný most přes strž a domeček na stromě.
+     */
+    function buildCustomPixelForestBackground() {
+      // Nativní pixel-art rozlišení 640x360 (poměr 16:9) pro autentický ostrý pixelový vzhled
+      const W = 640;
+      const H = 360;
+      sceneCanvas.width = W;
+      sceneCanvas.height = H;
+      sctx.imageSmoothingEnabled = false;
+
+      // Pomocná funkce pro kreslení ostrých pixelových obdélníků
+      const px = (x, y, w, h, color) => {
+        sctx.fillStyle = color;
+        sctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      };
+
+      // 1. NOČNÍ OBLOHA S PŘECHODEM DO ZLATAVÉHO SOUMRAKU NAD HORAMI
+      const skyBands = [
+        [0, 32, "#111026"],
+        [32, 34, "#181638"],
+        [66, 34, "#241d49"],
+        [100, 30, "#352659"],
+        [130, 26, "#4d3363"],
+        [156, 22, "#734663"],
+        [178, 20, "#a6625d"],
+        [198, 22, "#d48c59"]
+      ];
+      skyBands.forEach(([y, h, col]) => px(0, y, W, h, col));
+
+      // Mléčná dráha / jemná fialovo-tyrkysová mlhovina
+      const nebulaPixels = [
+        [230, 48, 90, 26, "rgba(114, 92, 168, 0.28)"],
+        [250, 62, 110, 24, "rgba(76, 169, 180, 0.18)"],
+        [280, 36, 75, 22, "rgba(165, 110, 185, 0.22)"],
+        [310, 74, 85, 20, "rgba(235, 155, 120, 0.18)"]
+      ];
+      nebulaPixels.forEach(([x, y, w, h, c]) => px(x, y, w, h, c));
+
+      // Hvězdy a padající hvězdy
+      const stars = [
+        [195, 24, 2, "#fff8e7"], [225, 18, 1, "#ffd166"], [248, 42, 2, "#ffffff"],
+        [272, 28, 1, "#a8dadc"], [298, 15, 2, "#fff8e7"], [322, 38, 1, "#ffd166"],
+        [345, 22, 2, "#ffffff"], [370, 45, 1, "#a8dadc"], [392, 26, 2, "#fff8e7"],
+        [418, 19, 1, "#ffd166"], [215, 68, 1, "#ffffff"], [265, 78, 2, "#a8dadc"],
+        [335, 64, 1, "#fff8e7"], [385, 72, 1, "#ffd166"], [405, 56, 2, "#ffffff"]
+      ];
+      stars.forEach(([x, y, s, c]) => {
+        px(x, y, s, s, c);
+        if (s === 2) {
+          px(x - 1, y, 1, 1, "rgba(255,255,255,0.5)");
+          px(x + 2, y, 1, 1, "rgba(255,255,255,0.5)");
+          px(x, y - 1, 1, 1, "rgba(255,255,255,0.5)");
+          px(x, y + 2, 1, 1, "rgba(255,255,255,0.5)");
+        }
+      });
+
+      // Padající hvězdy
+      for (let i = 0; i < 16; i++) {
+        px(268 + i * 2, 36 - i, 2, 1, `rgba(255, 245, 210, ${1 - i / 17})`);
+        px(365 + i * 2, 95 - i, 2, 1, `rgba(180, 245, 255, ${1 - i / 17})`);
+      }
+
+      // 2. VZDÁLENÉ HORY A MLHAVÉ ÚDOLÍ V POZADÍ
+      // Vzdálený hřeben hor
+      sctx.fillStyle = "#484d6d";
+      sctx.beginPath();
+      sctx.moveTo(150, 220);
+      sctx.lineTo(225, 172);
+      sctx.lineTo(275, 188);
+      sctx.lineTo(325, 166);
+      sctx.lineTo(385, 195);
+      sctx.lineTo(440, 178);
+      sctx.lineTo(480, 220);
+      sctx.closePath();
+      sctx.fill();
+
+      // Bližší smaragdově-šedé kopce
+      sctx.fillStyle = "#2d434d";
+      sctx.beginPath();
+      sctx.moveTo(140, 235);
+      sctx.lineTo(205, 192);
+      sctx.lineTo(260, 206);
+      sctx.lineTo(310, 186);
+      sctx.lineTo(375, 212);
+      sctx.lineTo(445, 196);
+      sctx.lineTo(490, 235);
+      sctx.closePath();
+      sctx.fill();
+
+      // Siluety jehličnanů v údolí
+      const drawPine = (tx, ty, th, col) => {
+        sctx.fillStyle = col;
+        for (let tier = 0; tier < 4; tier++) {
+          const w = (tier + 1) * (th * 0.16);
+          const yTop = ty - th + tier * (th * 0.2);
+          sctx.beginPath();
+          sctx.moveTo(tx, yTop);
+          sctx.lineTo(tx - w, yTop + th * 0.28);
+          sctx.lineTo(tx + w, yTop + th * 0.28);
+          sctx.closePath();
+          sctx.fill();
+        }
+      };
+      drawPine(232, 224, 52, "#1c3336");
+      drawPine(252, 228, 64, "#172b2e");
+      drawPine(272, 230, 46, "#1f383b");
+      drawPine(208, 226, 40, "#213b3e");
+
+      // Ranní / večerní mlha v údolí pod mostem
+      px(170, 212, 260, 55, "rgba(126, 168, 178, 0.25)");
+      px(195, 226, 230, 65, "rgba(155, 195, 205, 0.30)");
+      px(230, 250, 210, 85, "rgba(110, 148, 160, 0.38)");
+
+      // 3. SKALNATÝ ÚTES VPRAVO (POD DOMEČKEM NA STROMĚ) A ÚTES VLEVO
+      // Pravý útes (x: 340..640, y: 175..360)
+      sctx.fillStyle = "#2b303a";
+      sctx.beginPath();
+      sctx.moveTo(340, 205);
+      sctx.lineTo(395, 180);
+      sctx.lineTo(640, 180);
+      sctx.lineTo(640, 360);
+      sctx.lineTo(375, 360);
+      sctx.lineTo(368, 275);
+      sctx.lineTo(342, 238);
+      sctx.closePath();
+      sctx.fill();
+
+      // Světlejší kamenné plochy na pravém útesu
+      px(352, 212, 28, 22, "#404756");
+      px(382, 255, 42, 48, "#383f4d");
+      px(445, 248, 55, 65, "#424a59");
+      px(505, 258, 60, 72, "#353b47");
+
+      // Travnatý a mechový koberec na pravém útesu
+      sctx.fillStyle = "#26472c";
+      sctx.beginPath();
+      sctx.moveTo(338, 205);
+      sctx.lineTo(410, 178);
+      sctx.lineTo(640, 182);
+      sctx.lineTo(640, 268);
+      sctx.lineTo(465, 262);
+      sctx.lineTo(375, 236);
+      sctx.closePath();
+      sctx.fill();
+
+      // Světlejší mechové vrstvy vpravo
+      px(355, 198, 120, 24, "#356137");
+      px(415, 212, 180, 36, "#2e5430");
+      px(470, 245, 170, 115, "#233d26");
+
+      // Levá lesní stráň a louka (x: 0..330, y: 210..360)
+      sctx.fillStyle = "#1f3824";
+      sctx.beginPath();
+      sctx.moveTo(0, 200);
+      sctx.lineTo(240, 222);
+      sctx.lineTo(295, 245);
+      sctx.lineTo(312, 360);
+      sctx.lineTo(0, 360);
+      sctx.closePath();
+      sctx.fill();
+
+      // Světlejší travnaté pruhy vlevo
+      px(0, 235, 275, 45, "#2b4d2e");
+      px(0, 275, 295, 85, "#234027");
+      px(40, 295, 240, 65, "#315733");
+
+      // 4. DOMEČEK NA STROMĚ (VPRAVO NAHOŘE – MILNÍK 5 A 6)
+      // Obří kmen stromu objímající domeček
+      px(452, 82, 46, 128, "#3d2618");
+      px(462, 82, 18, 128, "#523421");
+      // Kořeny stromu splývající po skále
+      px(444, 196, 16, 26, "#4a2e1d");
+      px(472, 202, 24, 24, "#3d2618");
+      px(494, 194, 18, 22, "#523421");
+
+      // Zábradlí dřevěné terasy vlevo od domečku (x: 355..405, y: 158..182)
+      px(355, 164, 52, 4, "#6e472b");
+      px(355, 174, 52, 4, "#593820");
+      for (let rx = 357; rx <= 403; rx += 9) {
+        px(rx, 162, 3, 19, "#4a2e1d");
+      }
+
+      // Kamenná věž a přízemí domečku
+      px(404, 126, 62, 62, "#5d6370");
+      px(410, 130, 50, 56, "#737a8a");
+      // Textura kamenných kvádrů
+      px(414, 136, 12, 6, "#555b66");
+      px(438, 144, 14, 6, "#555b66");
+      px(416, 158, 10, 6, "#555b66");
+
+      // Horní patro domečku (hrázděné se špičatou střechou)
+      px(416, 76, 42, 44, "#d9c7a3");
+      px(416, 76, 4, 44, "#4a2e1d");
+      px(454, 76, 4, 44, "#4a2e1d");
+      px(416, 98, 42, 4, "#4a2e1d");
+
+      // Střecha horního patra
+      sctx.fillStyle = "#2d3e40";
+      sctx.beginPath();
+      sctx.moveTo(408, 80);
+      sctx.lineTo(437, 46);
+      sctx.lineTo(466, 80);
+      sctx.closePath();
+      sctx.fill();
+      // Zlatý lem střechy
+      sctx.strokeStyle = "#8c5832";
+      sctx.lineWidth = 2;
+      sctx.stroke();
+
+      // Střecha nad hlavními dveřmi domečku
+      sctx.fillStyle = "#334749";
+      sctx.beginPath();
+      sctx.moveTo(395, 134);
+      sctx.lineTo(422, 110);
+      sctx.lineTo(449, 134);
+      sctx.closePath();
+      sctx.fill();
+
+      // Pravé křídlo domečku (arkýř)
+      px(492, 138, 34, 38, "#6e472b");
+      sctx.fillStyle = "#2d3e40";
+      sctx.beginPath();
+      sctx.moveTo(488, 140);
+      sctx.lineTo(509, 120);
+      sctx.lineTo(530, 140);
+      sctx.closePath();
+      sctx.fill();
+
+      // Zářící vitrážová okna domečku
+      const drawGlowingWindow = (wx, wy, ww, wh, col1, col2) => {
+        px(wx - 1, wy - 1, ww + 2, wh + 2, "#2b1b12");
+        px(wx, wy, ww, wh, col1);
+        px(wx + 2, wy + 2, ww - 4, wh / 2 - 2, col2);
+        // Křížek v okně
+        px(wx + Math.floor(ww / 2), wy, 1, wh, "#3b2416");
+        px(wx, wy + Math.floor(wh / 2), ww, 1, "#3b2416");
+      };
+      // Horní velké vitrážové okno
+      drawGlowingWindow(429, 68, 16, 26, "#ffd166", "#ff9f1c");
+      // Kulaté okno nad vchodem
+      drawGlowingWindow(417, 118, 10, 10, "#ffe082", "#ff9f1c");
+      // Boční okna
+      drawGlowingWindow(448, 144, 10, 18, "#ffd166", "#72efdd");
+      drawGlowingWindow(502, 146, 12, 18, "#ffd166", "#f4a261");
+
+      // Dřevěné dveře domečku (cíl 6. milníku!)
+      px(414, 152, 16, 28, "#3b2314");
+      px(416, 154, 12, 26, "#78492a");
+      px(425, 167, 2, 2, "#ffd166"); // klika
+      // Lucerničky vedle dveří
+      px(409, 158, 3, 5, "#ffd166");
+      px(432, 158, 3, 5, "#ffd166");
+
+      // Kamenné schody od stezky ke dveřím domečku (Milník 5)
+      for (let step = 0; step < 5; step++) {
+        const sy = 180 + step * 5;
+        const sx = 406 - step * 3;
+        const sw = 32 + step * 4;
+        px(sx, sy, sw, 4, "#8d94a3");
+        px(sx, sy + 3, sw, 2, "#4f5561");
+      }
+
+      // 5. KAMENNÁ STEZKA (OD SPODNÍHO OKRAJE PŘES MOST AŽ KE SCHODŮM)
+      const drawStonePathSegment = (x1, y1, w1, x2, y2, w2) => {
+        sctx.fillStyle = "#6e685f";
+        sctx.beginPath();
+        sctx.moveTo(x1 - w1 / 2, y1);
+        sctx.lineTo(x1 + w1 / 2, y1);
+        sctx.lineTo(x2 + w2 / 2, y2);
+        sctx.lineTo(x2 - w2 / 2, y2);
+        sctx.closePath();
+        sctx.fill();
+      };
+
+      // Levá část stezky (dole -> k mostu)
+      drawStonePathSegment(135, 360, 125, 195, 290, 82);
+      drawStonePathSegment(195, 290, 82, 225, 248, 56);
+      drawStonePathSegment(225, 248, 56, 272, 244, 42);
+      // Odbočka stezky dozadu k zadním lucernám
+      drawStonePathSegment(212, 260, 38, 192, 212, 20);
+
+      // Pravá část stezky (od konce mostu ke schodům domečku)
+      drawStonePathSegment(382, 220, 44, 435, 206, 56);
+      drawStonePathSegment(435, 206, 56, 412, 198, 44);
+
+      // Jednotlivé dlažební kameny pro autentický pixel-art detail
+      const cobbles = [
+        [120, 344, 24, 10], [152, 342, 28, 11], [105, 330, 22, 9], [136, 326, 26, 10],
+        [168, 328, 22, 9], [148, 310, 24, 9], [178, 308, 22, 9], [168, 292, 20, 8],
+        [195, 288, 22, 8], [188, 272, 18, 7], [212, 268, 20, 8], [215, 252, 18, 7],
+        [242, 244, 18, 7], [392, 214, 18, 7], [416, 208, 20, 8], [442, 202, 18, 7]
+      ];
+      cobbles.forEach(([cx, cy, cw, ch]) => {
+        px(cx, cy, cw, ch, "#999184");
+        px(cx + 1, cy + 1, cw - 3, ch - 3, "#b5aca0");
+      });
+
+      // 6. DŘEVĚNÝ MOST NAD MLHOU (MILNÍK 3: x ~ 0.43..0.60, y ~ 0.61..0.68)
+      // Podpůrné trámy pod mostem
+      px(292, 244, 6, 42, "#3b2314");
+      px(332, 232, 6, 44, "#3b2314");
+      px(372, 222, 6, 42, "#3b2314");
+
+      // Mostovka (šikmá prkna)
+      for (let i = 0; i < 16; i++) {
+        const bx = 274 + i * 7;
+        const by = 240 - i * 1.4;
+        px(bx, by, 6, 22, i % 2 === 0 ? "#7a4b2a" : "#693f22");
+        px(bx, by, 6, 2, "#9c643b");
+      }
+
+      // Sloupky zábradlí mostu a lano
+      const posts = [
+        [274, 224], [326, 212], [380, 200],
+        [284, 242], [336, 230], [388, 218]
+      ];
+      posts.forEach(([pxX, pxY]) => {
+        px(pxX, pxY, 4, 20, "#59351c");
+        px(pxX, pxY, 4, 2, "#8c5832");
+      });
+      // Lano zábradlí
+      sctx.strokeStyle = "#b88b58";
+      sctx.lineWidth = 2;
+      sctx.beginPath();
+      sctx.moveTo(276, 228);
+      sctx.quadraticCurveTo(302, 226, 328, 216);
+      sctx.quadraticCurveTo(354, 214, 382, 204);
+      sctx.moveTo(286, 246);
+      sctx.quadraticCurveTo(312, 244, 338, 234);
+      sctx.quadraticCurveTo(364, 232, 390, 222);
+      sctx.stroke();
+
+      // 7. RUNOVÉ KAMENY U STEZKY (ODPOVÍDAJÍ MILNÍKŮM 1, 4 A 5)
+      const drawRuneStone = (rx, ry, rw, rh, runeColor) => {
+        // Stín
+        px(rx - 2, ry + rh - 3, rw + 4, 5, "rgba(0,0,0,0.4)");
+        // Tělo kamene
+        px(rx, ry + 4, rw, rh - 4, "#5d6473");
+        px(rx + 2, ry, rw - 4, rh, "#767f91");
+        px(rx + 3, ry + 2, rw - 8, rh - 4, "#8a94a8");
+        // Zářící runa uprostřed
+        const cx = rx + Math.floor(rw / 2);
+        const cy = ry + Math.floor(rh / 2);
+        px(cx - 2, cy - 5, 4, 4, runeColor);
+        px(cx - 1, cy + 1, 2, 6, runeColor);
+      };
+      // Kámen 1 (vlevo dole u 1. milníku)
+      drawRuneStone(156, 266, 18, 32, "#ffd166");
+      // Kámen 2 (u terasy domečku)
+      drawRuneStone(362, 184, 16, 28, "#72efdd");
+      // Kámen 3 (vpravo vpředu u 4. milníku)
+      drawRuneStone(486, 212, 24, 42, "#ffd166");
+
+      // 8. DŘEVĚNÉ LUCERNY PODÉL CESTY (MILNÍK 2)
+      const drawLanternPost = (lx, ly, scale) => {
+        const h = Math.round(48 * scale);
+        const arm = Math.round(14 * scale);
+        // Sloupek a rameno
+        px(lx, ly - h, Math.ceil(4 * scale), h, "#3b2314");
+        px(lx, ly - h, arm, Math.ceil(3 * scale), "#4f301c");
+        // Lucerna
+        const lanternX = lx + arm - Math.ceil(3 * scale);
+        const lanternY = ly - h + Math.ceil(3 * scale);
+        const lw = Math.ceil(7 * scale);
+        const lh = Math.ceil(10 * scale);
+        px(lanternX - 1, lanternY - 2, lw + 2, 2, "#24170e");
+        px(lanternX, lanternY, lw, lh, "#ffd166");
+        px(lanternX + 1, lanternY + 2, lw - 2, lh - 4, "#fff8d6");
+        // Teplá záře kolem lucerny
+        const grad = sctx.createRadialGradient(
+          lanternX + lw / 2, lanternY + lh / 2, 1,
+          lanternX + lw / 2, lanternY + lh / 2, 26 * scale
+        );
+        grad.addColorStop(0, "rgba(255, 209, 102, 0.45)");
+        grad.addColorStop(1, "rgba(255, 209, 102, 0)");
+        sctx.fillStyle = grad;
+        sctx.beginPath();
+        sctx.arc(lanternX + lw / 2, lanternY + lh / 2, 26 * scale, 0, Math.PI * 2);
+        sctx.fill();
+      };
+
+      drawLanternPost(126, 315, 1.15); // Popředí vlevo
+      drawLanternPost(202, 224, 0.65); // Vzadu na rozcestí
+      drawLanternPost(244, 238, 0.80); // Před mostem
+      drawLanternPost(444, 212, 0.78); // U schodů k domečku
+
+      // 9. MOHUTNÉ RÁMUJÍCÍ STROMY PO STRANÁCH A SVÍTÍCÍ LESNÍ HOUBIČKY
+      // Levé kmeny stromů
+      px(36, 0, 44, 290, "#2e1c11");
+      px(46, 0, 18, 290, "#422919");
+      px(132, 0, 32, 255, "#26170e");
+      px(140, 0, 12, 255, "#382215");
+
+      // Pravý okrajový kmen stromu
+      px(555, 0, 56, 295, "#29180f");
+      px(566, 0, 22, 295, "#3d2517");
+
+      // Koruny listnatých stromů nahoře (tmavě a středně zelené pixelové shluky)
+      const foliageClusters = [
+        [0, 0, 210, 62, "#183320"], [20, 42, 165, 36, "#22472b"], [70, 58, 95, 24, "#2d5c36"],
+        [330, 0, 310, 54, "#162e1d"], [380, 38, 260, 34, "#204228"], [500, 56, 140, 32, "#2b5733"]
+      ];
+      foliageClusters.forEach(([fx, fy, fw, fh, fc]) => px(fx, fy, fw, fh, fc));
+
+      // Kouzelné svítící modré houbičky a zlaté hříbky v trávě
+      const drawGlowingMushroom = (mx, my, scale, capCol, glowCol) => {
+        const w = Math.ceil(10 * scale);
+        const h = Math.ceil(6 * scale);
+        // Noha
+        px(mx - Math.ceil(2 * scale), my, Math.ceil(4 * scale), Math.ceil(6 * scale), "#d8e2dc");
+        // Klobouk
+        px(mx - w / 2, my - h, w, h, capCol);
+        px(mx - w / 2 + 2, my - h - 2, w - 4, 2, capCol);
+        // Záře
+        const g = sctx.createRadialGradient(mx, my - 2, 1, mx, my - 2, 14 * scale);
+        g.addColorStop(0, glowCol);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        sctx.fillStyle = g;
+        sctx.beginPath();
+        sctx.arc(mx, my - 2, 14 * scale, 0, Math.PI * 2);
+        sctx.fill();
+      };
+
+      drawGlowingMushroom(78, 294, 1.2, "#4cc9f0", "rgba(76, 201, 240, 0.35)");
+      drawGlowingMushroom(92, 302, 0.85, "#72efdd", "rgba(114, 239, 221, 0.3)");
+      drawGlowingMushroom(548, 304, 1.3, "#4cc9f0", "rgba(76, 201, 240, 0.38)");
+      drawGlowingMushroom(532, 314, 0.85, "#72efdd", "rgba(114, 239, 221, 0.3)");
+      drawGlowingMushroom(368, 218, 0.75, "#4cc9f0", "rgba(76, 201, 240, 0.3)");
+      // Zlatavé lesní houbičky
+      drawGlowingMushroom(112, 326, 0.8, "#e09f3e", "rgba(255, 209, 102, 0.2)");
+      drawGlowingMushroom(506, 286, 0.85, "#e09f3e", "rgba(255, 209, 102, 0.2)");
+
+      sceneBuilt = true;
+    }
+
+    // Vygenerujeme vlastní lesní pozadí hned při startu
+    buildCustomPixelForestBackground();
+
+    // Stav postavy a herní smyčky
+    const player = {
+      x: 0.24,
+      y: 0.89,
+      speed: 0.24, // podíl šířky za sekundu
+      direction: "right", // left, right
+      walkTimer: 0,
+      isMoving: false,
+      queue: [], // fronta cílových bodů {x, y, openMilestoneIndex?}
+    };
+
+    const keysPressed = {};
+    let fireflies = [];
+    let ripples = [];
+    let lastTimestamp = 0;
+    let hoveredMilestoneIndex = -1;
+    let nearestMilestoneIndex = -1;
+
+    // Poměr stran originálního obrázku (16:9)
+    const IMAGE_ASPECT = 16 / 9;
+
+    /**
+     * Jemné retro zvuky pomocí Tone.js (spouští se jen po interakci uživatele)
+     */
+    function playTone(type) {
+      if (!soundEnabled || typeof Tone === "undefined") return;
+      try {
+        if (Tone.context.state !== "running") {
+          Tone.start();
+        }
+        if (!synth) {
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.2 }
+          }).toDestination();
+          synth.volume.value = -14;
+        }
+        if (type === "step") {
+          synth.triggerAttackRelease("C3", "32n");
+        } else if (type === "open") {
+          synth.triggerAttackRelease(["E4", "G4", "B4"], "16n");
+        } else if (type === "click") {
+          synth.triggerAttackRelease("G4", "32n");
+        }
+      } catch (e) {
+        // Ignorujeme případné omezení audia v prohlížeči
+      }
+    }
+
+    /**
+     * Přizpůsobení velikosti herní scény a plátna (responzivní pro všechny monitory a mobily)
+     */
+    function resizeStage() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const screenAspect = vw / vh;
+
+      let stageW, stageH;
+      if (screenAspect > IMAGE_ASPECT) {
+        stageW = vw;
+        stageH = vw / IMAGE_ASPECT;
+      } else {
+        stageH = vh;
+        stageW = vh * IMAGE_ASPECT;
+      }
+
+      if (vw < 768) {
+        stageW = vw;
+        stageH = vh;
+      }
+
+      stage.style.width = `${Math.round(stageW)}px`;
+      stage.style.height = `${Math.round(stageH)}px`;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(stageW * dpr);
+      canvas.height = Math.round(stageH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    /**
+     * Inicializace světlušek (ambientní atmosféra lesa)
+     */
+    function initFireflies() {
+      fireflies = [];
+      for (let i = 0; i < 34; i++) {
+        fireflies.push({
+          x: Math.random(),
+          y: 0.25 + Math.random() * 0.72,
+          vx: (Math.random() - 0.5) * 0.015,
+          vy: (Math.random() - 0.5) * 0.012,
+          size: 1.5 + Math.random() * 2.2,
+          phase: Math.random() * Math.PI * 2,
+          color: Math.random() > 0.3 ? "#ffd166" : "#72efdd"
+        });
+      }
+    }
+
+    /**
+     * Nalezení nejbližšího navigačního bodu na stezce pro plynulou chůzi přes most
+     */
+    function findNearestWaypointIndex(px, py) {
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      PATH_WAYPOINTS.forEach((wp, idx) => {
+        const d = Math.hypot(wp.x - px, wp.y - py);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    }
+
+    /**
+     * Naplánování trasy k milníku po kamenné cestě (včetně přechodu přes dřevěný most)
+     */
+    function walkToMilestone(index, openOnArrival = true) {
+      const target = milestones[index];
+      if (!target) return;
+
+      const startWp = findNearestWaypointIndex(player.x, player.y);
+      const endWp = findNearestWaypointIndex(target.standX, target.standY);
+
+      const route = [];
+      if (startWp < endWp) {
+        for (let i = startWp; i <= endWp; i++) {
+          route.push({ x: PATH_WAYPOINTS[i].x, y: PATH_WAYPOINTS[i].y });
+        }
+      } else if (startWp > endWp) {
+        for (let i = startWp; i >= endWp; i--) {
+          route.push({ x: PATH_WAYPOINTS[i].x, y: PATH_WAYPOINTS[i].y });
+        }
+      }
+
+      route.push({
+        x: target.standX,
+        y: target.standY,
+        openMilestoneIndex: openOnArrival ? index : null
+      });
+
+      player.queue = route;
+      playTone("click");
+    }
+
+    /**
+     * Přímý pohyb na kliknuté místo (pokud klikneme poblíž milníku, otevře se milník)
+     */
+    function handleCanvasPointer(clientX, clientY) {
+      if (activeModalIndex !== null) return;
+
+      const rect = stage.getBoundingClientRect();
+      const nx = (clientX - rect.left) / rect.width;
+      const ny = (clientY - rect.top) / rect.height;
+
+      ripples.push({ x: nx, y: ny, age: 0 });
+
+      let clickedMilestone = -1;
+      let minDist = 0.055;
+      milestones.forEach((m, idx) => {
+        const d = Math.hypot(m.x - nx, (m.y - ny) * (rect.height / rect.width));
+        if (d < minDist) {
+          minDist = d;
+          clickedMilestone = idx;
+        }
+      });
+
+      if (clickedMilestone !== -1) {
+        walkToMilestone(clickedMilestone, true);
+        return;
+      }
+
+      const playerRightOfBridge = player.x > 0.52;
+      const targetRightOfBridge = nx > 0.52;
+
+      if (playerRightOfBridge !== targetRightOfBridge) {
+        const startWp = findNearestWaypointIndex(player.x, player.y);
+        const endWp = findNearestWaypointIndex(nx, ny);
+        const route = [];
+        if (startWp < endWp) {
+          for (let i = startWp; i <= endWp; i++) route.push({ ...PATH_WAYPOINTS[i] });
+        } else {
+          for (let i = startWp; i >= endWp; i--) route.push({ ...PATH_WAYPOINTS[i] });
+        }
+        route.push({ x: clamp(nx, 0.08, 0.92), y: clamp(ny, 0.35, 0.93) });
+        player.queue = route;
+      } else {
+        player.queue = [{ x: clamp(nx, 0.08, 0.92), y: clamp(ny, 0.35, 0.93) }];
+      }
+      playTone("click");
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    /**
+     * Aktualizace logiky hry v každém snímku
+     */
+    function update(dt) {
+      fireflies.forEach((f) => {
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.phase += dt * 3.2;
+        if (f.x < 0.03 || f.x > 0.97) f.vx *= -1;
+        if (f.y < 0.20 || f.y > 0.96) f.vy *= -1;
+      });
+
+      ripples.forEach((r) => (r.age += dt));
+      ripples = ripples.filter((r) => r.age < 0.65);
+
+      if (activeModalIndex !== null || !document.getElementById("editor-modal").classList.contains("hidden")) {
+        player.isMoving = false;
+        return;
+      }
+
+      let dx = 0;
+      let dy = 0;
+      if (keysPressed["ArrowLeft"] || keysPressed["KeyA"]) dx -= 1;
+      if (keysPressed["ArrowRight"] || keysPressed["KeyD"]) dx += 1;
+      if (keysPressed["ArrowUp"] || keysPressed["KeyW"]) dy -= 1;
+      if (keysPressed["ArrowDown"] || keysPressed["KeyS"]) dy += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        player.queue = [];
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+
+        player.x = clamp(player.x + dx * player.speed * dt, 0.06, 0.94);
+        player.y = clamp(player.y + dy * player.speed * 1.4 * dt, 0.34, 0.94);
+        if (dx < 0) player.direction = "left";
+        if (dx > 0) player.direction = "right";
+        player.isMoving = true;
+        player.walkTimer += dt * 10;
+      } else if (player.queue.length > 0) {
+        const target = player.queue[0];
+        const vx = target.x - player.x;
+        const vy = target.y - player.y;
+        const dist = Math.hypot(vx, vy);
+
+        if (dist < 0.008) {
+          player.x = target.x;
+          player.y = target.y;
+          const finishedNode = player.queue.shift();
+          if (
+            player.queue.length === 0 &&
+            finishedNode.openMilestoneIndex !== null &&
+            finishedNode.openMilestoneIndex !== undefined
+          ) {
+            player.isMoving = false;
+            openMilestoneModal(finishedNode.openMilestoneIndex);
+          }
+        } else {
+          const step = player.speed * dt;
+          player.x += (vx / dist) * Math.min(step, dist);
+          player.y += (vy / dist) * Math.min(step, dist);
+          if (vx < -0.002) player.direction = "left";
+          if (vx > 0.002) player.direction = "right";
+          player.isMoving = true;
+          player.walkTimer += dt * 10;
+        }
+      } else {
+        player.isMoving = false;
+        player.walkTimer += dt * 2.5;
+      }
+
+      let foundNear = -1;
+      let bestDist = 0.075;
+      milestones.forEach((m, idx) => {
+        const d = Math.hypot(m.x - player.x, m.y - player.y);
+        if (d < bestDist) {
+          bestDist = d;
+          foundNear = idx;
+        }
+      });
+      nearestMilestoneIndex = foundNear;
+      updateInteractPrompt();
+    }
+
+    /**
+     * Aktualizace bubliny nad nejbližším milníkem
+     */
+    function updateInteractPrompt() {
+      const promptEl = document.getElementById("interact-prompt");
+      const targetIdx = hoveredMilestoneIndex !== -1 ? hoveredMilestoneIndex : nearestMilestoneIndex;
+
+      if (targetIdx !== -1 && activeModalIndex === null) {
+        const m = milestones[targetIdx];
+        const rect = stage.getBoundingClientRect();
+        promptEl.style.left = `${m.x * rect.width}px`;
+        promptEl.style.top = `${Math.max(70, m.y * rect.height - 28)}px`;
+        document.getElementById("prompt-title").textContent = `${m.id}. ${m.title}`;
+        promptEl.classList.remove("hidden");
+      } else {
+        promptEl.classList.add("hidden");
+      }
+    }
+
+    /**
+     * Vykreslení pixel-art postavy dobrodruha/prezentujícího na Canvas
+     */
+    function drawPixelCharacter(cx, cy, scale) {
+      const bob = player.isMoving ? Math.abs(Math.sin(player.walkTimer)) * -4 : Math.sin(player.walkTimer) * -1.5;
+      const legSwing = player.isMoving ? Math.sin(player.walkTimer) * 3 : 0;
+
+      ctx.save();
+      ctx.translate(Math.round(cx), Math.round(cy));
+
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(0, 2 * scale, 11 * scale, 4.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (player.direction === "left") {
+        ctx.scale(-1, 1);
+      }
+
+      const p = scale * 2.1;
+      ctx.translate(0, bob * scale);
+
+      ctx.fillStyle = "#3b2314";
+      ctx.fillRect(-4 * p, -3 * p + legSwing, 3 * p, 3 * p);
+      ctx.fillRect(1 * p, -3 * p - legSwing, 3 * p, 3 * p);
+
+      ctx.fillStyle = "#1f6f78";
+      ctx.fillRect(-5 * p, -10 * p, 10 * p, 7 * p);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(-1 * p, -10 * p, 2 * p, 7 * p);
+
+      ctx.fillStyle = "#8d5524";
+      ctx.fillRect(-7 * p, -9 * p, 2.5 * p, 5 * p);
+
+      ctx.fillStyle = "#f4cbb2";
+      ctx.fillRect(-4 * p, -16 * p, 8 * p, 6 * p);
+
+      ctx.fillStyle = "#1a1423";
+      ctx.fillRect(2 * p, -14 * p, 1.5 * p, 1.5 * p);
+
+      ctx.fillStyle = "#5c3317";
+      ctx.fillRect(-5 * p, -18 * p, 10 * p, 2.5 * p);
+      ctx.fillRect(-3.5 * p, -20.5 * p, 7 * p, 2.5 * p);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(-5 * p, -21 * p, 2 * p, 3 * p);
+
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(5.5 * p, -7 * p, 2.5 * p, 3 * p);
+
+      const lanternGlow = ctx.createRadialGradient(6.5 * p, -5.5 * p, 1, 6.5 * p, -5.5 * p, 18 * scale);
+      lanternGlow.addColorStop(0, "rgba(255, 209, 102, 0.45)");
+      lanternGlow.addColorStop(1, "rgba(255, 209, 102, 0)");
+      ctx.fillStyle = lanternGlow;
+      ctx.beginPath();
+      ctx.arc(6.5 * p, -5.5 * p, 18 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    /**
+     * Vykreslení milníků (zářící krystaly / runové značky s číslem)
+     */
+    function drawMilestones(w, h, timeSec) {
+      const baseScale = Math.max(0.75, Math.min(1.35, w / 1280));
+
+      milestones.forEach((m, idx) => {
+        const mx = m.x * w;
+        const my = m.y * h;
+        const isVisited = visitedSet.has(m.id);
+        const isHovered = hoveredMilestoneIndex === idx;
+        const isNear = nearestMilestoneIndex === idx;
+
+        const pulse = Math.sin(timeSec * 3.5 + idx) * 0.2 + 0.8;
+        const floatY = Math.sin(timeSec * 2.8 + idx * 1.1) * 4 * baseScale;
+        const radius = (isHovered || isNear ? 22 : 17) * baseScale;
+
+        const grad = ctx.createRadialGradient(mx, my + floatY, 2, mx, my + floatY, radius * 2.3);
+        const auraColor = isVisited ? "114, 239, 221" : "255, 209, 102";
+        grad.addColorStop(0, `rgba(${auraColor}, ${0.55 * pulse})`);
+        grad.addColorStop(1, `rgba(${auraColor}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(mx, my + floatY, radius * 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(mx, my + floatY);
+
+        ctx.fillStyle = "#161120";
+        ctx.beginPath();
+        ctx.moveTo(0, -radius - 3);
+        ctx.lineTo(radius + 3, 0);
+        ctx.lineTo(0, radius + 3);
+        ctx.lineTo(-radius - 3, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = isVisited ? "#2ec4b6" : "#d9822b";
+        ctx.beginPath();
+        ctx.moveTo(0, -radius);
+        ctx.lineTo(radius, 0);
+        ctx.lineTo(0, radius);
+        ctx.lineTo(-radius, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Světlý okraj
+        ctx.strokeStyle = isVisited ? "#cbf3f0" : "#ffd166";
+        ctx.lineWidth = 2.5 * baseScale;
+        ctx.stroke();
+
+        // Číslo milníku nebo fajfka
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `bold ${Math.round(14 * baseScale)}px 'Silkscreen', monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isVisited ? "✓" : String(m.id), 0, 1);
+
+        ctx.restore();
+      });
+    }
+
+    /**
+     * Hlavní vykreslovací smyčka
+     */
+    function render(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+      const timeSec = timestamp / 1000;
+
+      update(dt);
+
+      const rect = stage.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 0. Vykreslení pozadí: buď vlastní nahraný obrázek, nebo naše na míru generovaná pixel-art scéna
+      if (useCustomBg && bgCanvasImg.complete && bgCanvasImg.naturalWidth > 0) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(bgCanvasImg, 0, 0, w, h);
+      } else if (sceneBuilt) {
+        // Ostré pixel-art vykreslení bez rozmazání
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sceneCanvas, 0, 0, w, h);
+        ctx.imageSmoothingEnabled = true;
+      }
+
+      // 1. Vykreslení klikacích kruhů na zemi
+      ripples.forEach((r) => {
+        const alpha = 1 - r.age / 0.65;
+        ctx.strokeStyle = `rgba(255, 209, 102, ${alpha * 0.8})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(r.x * w, r.y * h, r.age * 45, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // 2. Vykreslení milníků
+      drawMilestones(w, h, timeSec);
+
+      // 3. Vykreslení postavy (škálování podle hloubky scény)
+      const depthScale = (0.78 + player.y * 0.42) * Math.max(0.75, Math.min(1.3, w / 1280));
+      drawPixelCharacter(player.x * w, player.y * h, depthScale);
+
+      // 4. Vykreslení poletujících světlušek v popředí
+      fireflies.forEach((f) => {
+        const glow = (Math.sin(f.phase) + 1) * 0.5;
+        const fx = f.x * w;
+        const fy = f.y * h;
+        ctx.fillStyle = f.color;
+        ctx.globalAlpha = 0.25 + glow * 0.75;
+        ctx.fillRect(Math.round(fx), Math.round(fy), Math.ceil(f.size), Math.ceil(f.size));
+      });
+      ctx.globalAlpha = 1;
+
+      requestAnimationFrame(render);
+    }
+
+    /**
+     * Otevření karty milníku (modální okno)
+     */
+    function openMilestoneModal(index) {
+      const m = milestones[index];
+      if (!m) return;
+
+      activeModalIndex = index;
+      visitedSet.add(m.id);
+      updateProgressUI();
+      playTone("open");
+
+      document.getElementById("modal-badge").textContent = `MILNÍK ${m.id} / ${milestones.length}`;
+      document.getElementById("modal-location-tag").textContent = `📍 ${m.location}`;
+      document.getElementById("modal-title").textContent = m.title;
+      document.getElementById("modal-question").textContent = m.question;
+      document.getElementById("modal-answer-display").textContent = m.answer || "(Zatím bez textu – klikněte na ‚Upravit tuto odpověď‘)";
+
+      // Stav tlačítek Předchozí / Další
+      const prevBtn = document.getElementById("btn-prev-in-modal");
+      const nextBtn = document.getElementById("btn-next-in-modal");
+      prevBtn.disabled = index === 0;
+      prevBtn.style.opacity = index === 0 ? "0.45" : "1";
+
+      if (index === milestones.length - 1) {
+        nextBtn.textContent = "Dokončit cestu ✨";
+      } else {
+        nextBtn.textContent = "Další milník ➔";
+      }
+
+      document.getElementById("milestone-modal").classList.remove("hidden");
+      updateInteractPrompt();
+    }
+
+    function closeMilestoneModal() {
+      activeModalIndex = null;
+      document.getElementById("milestone-modal").classList.add("hidden");
+      updateInteractPrompt();
+    }
+
+    /**
+     * Aktualizace horního počítadla a spodních tlačítek rychlé navigace
+     */
+    function updateProgressUI() {
+      document.getElementById("progress-count").textContent = `${visitedSet.size} / ${milestones.length}`;
+
+      const pillsContainer = document.getElementById("milestone-pills");
+      pillsContainer.innerHTML = "";
+
+      milestones.forEach((m, idx) => {
+        const isVisited = visitedSet.has(m.id);
+        const btn = document.createElement("button");
+        btn.className = `rpg-btn px-2.5 py-1 text-xs rounded flex items-center gap-1 ${isVisited ? "rpg-btn-active" : ""}`;
+        btn.innerHTML = `<span>${isVisited ? "✓" : m.id + "."}</span><span class="hidden sm:inline">${m.title}</span>`;
+        btn.title = `${m.id}. ${m.title}`;
+        btn.addEventListener("click", () => {
+          walkToMilestone(idx, true);
+        });
+        pillsContainer.appendChild(btn);
+      });
+    }
+
+    /**
+     * Otevření editoru pro snadnou úpravu vlastních odpovědí před prezentací
+     */
+    function openEditorModal(focusMilestoneIndex = null) {
+      const container = document.getElementById("editor-fields");
+      container.innerHTML = "";
+
+      milestones.forEach((m, idx) => {
+        const block = document.createElement("div");
+        block.className = "bg-[#1d172b] border-2 border-[#5c3c24] p-4 rounded space-y-2.5";
+        block.id = `editor-block-${idx}`;
+
+        block.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-pixel-title text-xs sm:text-sm text-[#ffd166]">Milník ${m.id}: ${m.title}</span>
+            <span class="text-sm text-[#72efdd]">${m.location}</span>
+          </div>
+          <p class="text-base text-[#cbbba0] italic">${m.question}</p>
+          <textarea
+            data-idx="${idx}"
+            rows="4"
+            class="w-full bg-[#120e1c] border-2 border-[#3d2d22] focus:border-[#ffd166] outline-none rounded p-3 text-lg sm:text-xl text-[#f8f0df] font-pixel-body leading-snug"
+            placeholder="Sem napište svou odpověď pro prezentaci..."
+          >${m.answer}</textarea>
+        `;
+        container.appendChild(block);
+      });
+
+      document.getElementById("editor-modal").classList.remove("hidden");
+
+      if (focusMilestoneIndex !== null) {
+        setTimeout(() => {
+          const targetBlock = document.getElementById(`editor-block-${focusMilestoneIndex}`);
+          if (targetBlock) {
+            targetBlock.scrollIntoView({ behavior: "smooth", block: "center" });
+            const ta = targetBlock.querySelector("textarea");
+            if (ta) ta.focus();
+          }
+        }, 60);
+      }
+    }
+
+    function saveFromEditor() {
+      const textareas = document.querySelectorAll("#editor-fields textarea");
+      textareas.forEach((ta) => {
+        const idx = Number(ta.getAttribute("data-idx"));
+        if (!Number.isNaN(idx) && milestones[idx]) {
+          milestones[idx].answer = ta.value;
+        }
+      });
+      saveMilestones();
+      updateProgressUI();
+      document.getElementById("editor-modal").classList.add("hidden");
+
+      // Pokud byl otevřený modál konkrétního milníku, rovnou v něm aktualizujeme text
+      if (activeModalIndex !== null) {
+        openMilestoneModal(activeModalIndex);
+      }
+      showToast("Odpovědi byly uloženy!");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast-box");
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 2200);
+    }
+
+    /**
+     * Přepínání čistého režimu (skrytí ovládacích lišt při prezentování)
+     */
+    let cleanView = false;
+    function toggleCleanView() {
+      cleanView = !cleanView;
+      document.getElementById("top-hud").classList.toggle("hidden", cleanView);
+      document.getElementById("bottom-hud").classList.toggle("hidden", cleanView);
+      document.getElementById("btn-restore-hud").classList.toggle("hidden", !cleanView);
+    }
+
+    /**
+     * Události a ovládání
+     */
+    function setupEvents() {
+      window.addEventListener("resize", resizeStage);
+
+      // Pohyb myši nad plátnem (hover efekt na milníky)
+      canvas.addEventListener("mousemove", (e) => {
+        const rect = stage.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width;
+        const ny = (e.clientY - rect.top) / rect.height;
+
+        let found = -1;
+        milestones.forEach((m, idx) => {
+          const d = Math.hypot(m.x - nx, (m.y - ny) * (rect.height / rect.width));
+          if (d < 0.048) found = idx;
+        });
+        hoveredMilestoneIndex = found;
+        canvas.style.cursor = found !== -1 ? "pointer" : "crosshair";
+        updateInteractPrompt();
+      });
+
+      // Kliknutí / dotyk na herní plochu
+      canvas.addEventListener("click", (e) => {
+        handleCanvasPointer(e.clientX, e.clientY);
+      });
+
+      // Klávesové zkratky
+      window.addEventListener("keydown", (e) => {
+        const isTyping = ["TEXTAREA", "INPUT"].includes(document.activeElement.tagName);
+        if (isTyping) {
+          if (e.key === "Escape") {
+            document.getElementById("editor-modal").classList.add("hidden");
+          }
+          return;
+        }
+
+        keysPressed[e.code] = true;
+
+        if (e.key === "Escape") {
+          if (!document.getElementById("editor-modal").classList.contains("hidden")) {
+            document.getElementById("editor-modal").classList.add("hidden");
+          } else if (activeModalIndex !== null) {
+            closeMilestoneModal();
+          }
+        } else if (e.key === " " || e.key === "Enter") {
+          if (activeModalIndex === null && document.getElementById("editor-modal").classList.contains("hidden")) {
+            if (nearestMilestoneIndex !== -1) {
+              e.preventDefault();
+              openMilestoneModal(nearestMilestoneIndex);
+            }
+          }
+        } else if (e.key === "h" || e.key === "H") {
+          if (activeModalIndex === null) toggleCleanView();
+        } else if (["1", "2", "3", "4", "5", "6"].includes(e.key)) {
+          const idx = Number(e.key) - 1;
+          if (activeModalIndex !== null) {
+            openMilestoneModal(idx);
+          } else {
+            walkToMilestone(idx, true);
+          }
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        keysPressed[e.code] = false;
+      });
+
+      // Tlačítka v HUD
+      document.getElementById("btn-upload-bg").addEventListener("click", () => {
+        document.getElementById("bg-file-input").click();
+      });
+
+      document.getElementById("bg-file-input").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          if (ev.target && ev.target.result) {
+            applyBackgroundSource(ev.target.result, true);
+            showToast("Obrázek pozadí byl úspěšně načten!");
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // Podpora přetažení obrázku (drag & drop) přímo na herní plochu
+      stage.addEventListener("dragover", (e) => {
+        e.preventDefault();
+      });
+      stage.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file && file.type.startsWith("image/")) {
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            if (ev.target && ev.target.result) {
+              applyBackgroundSource(ev.target.result, true);
+              showToast("Obrázek pozadí byl úspěšně načten!");
+            }
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
+      document.getElementById("btn-sound").addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById("btn-sound").textContent = soundEnabled ? "🔊 Zvuk ZAP" : "🔇 Zvuk VYP";
+        if (soundEnabled) playTone("open");
+      });
+
+      document.getElementById("btn-edit-mode").addEventListener("click", () => openEditorModal());
+      document.getElementById("btn-clean-view").addEventListener("click", toggleCleanView);
+      document.getElementById("btn-restore-hud").addEventListener("click", toggleCleanView);
+
+      document.getElementById("btn-next-milestone").addEventListener("click", () => {
+        // Najdeme první nenavštívený milník, nebo přejdeme na další v pořadí
+        let nextIdx = milestones.findIndex((m) => !visitedSet.has(m.id));
+        if (nextIdx === -1) nextIdx = 0;
+        walkToMilestone(nextIdx, true);
+      });
+
+      // Ovládání uvnitř modálu milníku
+      document.getElementById("btn-close-modal").addEventListener("click", closeMilestoneModal);
+      document.getElementById("btn-continue-walk").addEventListener("click", closeMilestoneModal);
+
+      document.getElementById("btn-prev-in-modal").addEventListener("click", () => {
+        if (activeModalIndex > 0) {
+          const prev = activeModalIndex - 1;
+          closeMilestoneModal();
+          walkToMilestone(prev, true);
+        }
+      });
+
+      document.getElementById("btn-next-in-modal").addEventListener("click", () => {
+        if (activeModalIndex < milestones.length - 1) {
+          const next = activeModalIndex + 1;
+          closeMilestoneModal();
+          walkToMilestone(next, true);
+        } else {
+          closeMilestoneModal();
+          showToast("🎉 Všechny milníky jsou splněny! Děkuji za pozornost.");
+        }
+      });
+
+      document.getElementById("btn-quick-edit-this").addEventListener("click", () => {
+        openEditorModal(activeModalIndex);
+      });
+
+      // Ovládání editoru
+      document.getElementById("btn-close-editor").addEventListener("click", () => {
+        document.getElementById("editor-modal").classList.add("hidden");
+      });
+
+      document.getElementById("btn-save-editor").addEventListener("click", saveFromEditor);
+
+      document.getElementById("btn-reset-defaults").addEventListener("click", () => {
+        milestones = JSON.parse(JSON.stringify(DEFAULT_MILESTONES));
+        saveMilestones();
+        openEditorModal();
+        showToast("Ukázkové texty byly obnoveny.");
+      });
+
+      document.getElementById("btn-export-json").addEventListener("click", () => {
+        const textareas = document.querySelectorAll("#editor-fields textarea");
+        textareas.forEach((ta) => {
+          const idx = Number(ta.getAttribute("data-idx"));
+          if (!Number.isNaN(idx) && milestones[idx]) {
+            milestones[idx].answer = ta.value;
+          }
+        });
+        const jsonStr = JSON.stringify(milestones, null, 2);
+        const tempInput = document.createElement("textarea");
+        tempInput.value = jsonStr;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+        showToast("Záloha textů zkopírována do schránky!");
+      });
+    }
+
+    // Spuštění hry po načtení okna
+    window.onload = function () {
+      resizeStage();
+      initFireflies();
+      updateProgressUI();
+      setupEvents();
+      requestAnimationFrame(render);
+    };
+  </script>
+</body>
+</html>
